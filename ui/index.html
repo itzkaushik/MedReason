@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedReason · Clinical Research Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── HEADER ──────────────────────────────────────────────── -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-mark">
+          <span class="logo-cross">+</span>
+        </div>
+        <div class="logo-text">
+          <span class="logo-name">MedReason</span>
+          <span class="logo-tagline">Clinical Research Engine v10</span>
+        </div>
+      </div>
+      <div class="header-status" id="headerStatus">
+        <span class="status-dot idle"></span>
+        <span class="status-label">Idle</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN LAYOUT ─────────────────────────────────────────── -->
+  <main class="workspace">
+
+    <!-- LEFT COLUMN: Query Input -->
+    <section class="panel panel-input" aria-label="Research Query">
+      <div class="panel-header">
+        <h2 class="panel-title">Research Query</h2>
+        <span class="panel-badge">Step 1</span>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="queryInput">Clinical question or research topic</label>
+        <textarea
+          id="queryInput"
+          class="query-textarea"
+          rows="6"
+          placeholder="e.g. Conduct a literature review on the effectiveness of GLP-1 receptor agonists for type 2 diabetes management, comparing cardiovascular outcomes across major trials..."
+          spellcheck="true"
+        ></textarea>
+        <div class="char-count" id="charCount">0 characters</div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Research depth</label>
+        <div class="tier-selector" id="tierSelector">
+          <button class="tier-btn" data-tier="simple">
+            <span class="tier-icon">◦</span>
+            <span class="tier-name">Quick</span>
+            <span class="tier-desc">Simple Q&amp;A</span>
+          </button>
+          <button class="tier-btn" data-tier="moderate">
+            <span class="tier-icon">◈</span>
+            <span class="tier-name">Standard</span>
+            <span class="tier-desc">Multi-agent review</span>
+          </button>
+          <button class="tier-btn active" data-tier="complex">
+            <span class="tier-icon">◉</span>
+            <span class="tier-name">Deep</span>
+            <span class="tier-desc">Full critique cycle</span>
+          </button>
+          <button class="tier-btn" data-tier="research">
+            <span class="tier-icon">✦</span>
+            <span class="tier-name">Research</span>
+            <span class="tier-desc">Literature + citations</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PDF Upload (conceptual — triggers local ingestion reminder) -->
+      <div class="field-group">
+        <label class="field-label">Local documents</label>
+        <div class="upload-zone" id="uploadZone" role="button" tabindex="0"
+             aria-label="Upload PDF documents">
+          <div class="upload-icon">📄</div>
+          <div class="upload-text">
+            <strong>Drop PDFs here</strong> or click to browse
+          </div>
+          <div class="upload-sub">
+            Place files in <code>./papers/</code> — ingested on startup
+          </div>
+          <input type="file" id="fileInput" accept=".pdf" multiple hidden />
+        </div>
+        <div id="uploadedFiles" class="uploaded-list"></div>
+      </div>
+
+      <button class="run-btn" id="runBtn" onclick="startResearch()">
+        <span class="run-icon">▶</span>
+        <span class="run-label">Run Research</span>
+        <span class="run-spinner" id="runSpinner" hidden></span>
+      </button>
+
+      <div class="disclaimer">
+        <span class="disclaimer-icon">ℹ</span>
+        For educational and research purposes only. Not a substitute for clinical judgement.
+      </div>
+    </section>
+
+    <!-- CENTRE COLUMN: Live Activity Log -->
+    <section class="panel panel-log" aria-label="Activity Monitor">
+      <div class="panel-header">
+        <h2 class="panel-title">Activity Monitor</h2>
+        <div class="log-controls">
+          <span class="panel-badge" id="eventCount">0 events</span>
+          <button class="icon-btn" onclick="clearLog()" title="Clear log">✕</button>
+        </div>
+      </div>
+
+      <div class="log-window" id="logWindow" role="log" aria-live="polite">
+        <div class="log-empty" id="logEmpty">
+          <div class="log-empty-icon">⚕</div>
+          <p>Activity will appear here once a research job starts.</p>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="progress-track" id="progressTrack" hidden>
+        <div class="progress-fill" id="progressFill"></div>
+        <span class="progress-label" id="progressLabel">Initialising...</span>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Results -->
+    <section class="panel panel-results" aria-label="Research Results">
+      <div class="panel-header">
+        <h2 class="panel-title">Synthesis</h2>
+        <div class="result-controls" id="resultControls" hidden>
+          <button class="icon-btn" onclick="copyResult()" title="Copy to clipboard">⎘</button>
+          <button class="icon-btn" onclick="downloadResult()" title="Download .md">↓</button>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div class="results-empty" id="resultsEmpty">
+        <div class="results-empty-icon">🔬</div>
+        <p>Your synthesised research report will appear here.</p>
+      </div>
+
+      <!-- Meta bar (shown after completion) -->
+      <div class="result-meta" id="resultMeta" hidden>
+        <div class="meta-chip" id="metaComplexity"></div>
+        <div class="meta-chip" id="metaPapers"></div>
+        <div class="meta-chip" id="metaTime"></div>
+        <div class="meta-chip" id="metaJob"></div>
+      </div>
+
+      <!-- Answer content -->
+      <div class="result-body" id="resultBody" hidden></div>
+
+      <!-- Epistemic graph panel -->
+      <div class="graph-section" id="graphSection" hidden>
+        <div class="graph-header">
+          <h3 class="graph-title">Epistemic Graph</h3>
+          <button class="text-btn" id="graphToggleBtn" onclick="toggleGraph()">Show</button>
+        </div>
+        <div class="graph-container" id="graphContainer" hidden>
+          <pre class="graph-dot" id="graphDot"></pre>
+        </div>
+      </div>
+
+      <!-- Error banner -->
+      <div class="error-banner" id="errorBanner" hidden>
+        <span class="error-icon">⚠</span>
+        <span id="errorMessage"></span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── FOOTER ─────────────────────────────────────────────── -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>MedReason v10 · Multi-Agent Reasoning Engine</span>
+      <span class="footer-sep">·</span>
+      <a href="/health" class="footer-link" target="_blank">Health</a>
+      <span class="footer-sep">·</span>
+      <a href="/docs" class="footer-link" target="_blank">API Docs</a>
+      <span class="footer-sep">·</span>
+      <a href="/dlq" class="footer-link" target="_blank">DLQ</a>
+    </div>
+  </footer>
+
+  <!-- ── DEVELOPER TOOLS PANEL ─────────────────────────────── -->
+  <div class="devtools-bar" id="devtoolsBar">
+    <button class="devtools-toggle" id="devtoolsToggle" onclick="toggleDevTools()">
+      <span class="devtools-toggle-icon" id="devtoolsToggleIcon">⌥</span>
+      <span class="devtools-toggle-label">Developer Tools</span>
+      <span class="devtools-badge">Phase 7</span>
+      <span class="devtools-chevron" id="devtoolsChevron">▼</span>
+    </button>
+  </div>
+
+  <section class="devtools-panel" id="devtoolsPanel" hidden aria-label="Developer Tools">
+    <div class="devtools-inner">
+
+      <!-- ── COLUMN 1: Pipeline Controls ──────────────────── -->
+      <div class="dev-column">
+        <div class="dev-section-label">Pipeline Controls</div>
+
+        <div class="dev-field">
+          <label class="dev-label" for="devQuery">Research query</label>
+          <textarea id="devQuery" class="dev-textarea" rows="3"
+            placeholder="Does semaglutide reduce cardiovascular mortality?"></textarea>
+        </div>
+
+        <button class="dev-btn dev-btn-primary" onclick="devRunPipeline()">
+          <span>▶</span> Run Full Pipeline
+        </button>
+
+        <div class="dev-divider"></div>
+        <div class="dev-sublabel">Stage-by-stage controls</div>
+
+        <div class="dev-stage-grid">
+          <button class="dev-btn" onclick="devGenerateHypotheses()" title="POST /dev/generate_hypotheses">
+            <span class="dev-stage-num">P7-A</span>
+            Generate Hypotheses
+          </button>
+          <button class="dev-btn" onclick="devEvidenceGathering()" title="POST /dev/evidence_gathering">
+            <span class="dev-stage-num">P7-B</span>
+            Gather Evidence
+          </button>
+          <button class="dev-btn" onclick="devHypothesisScoring()" title="POST /dev/hypothesis_scoring">
+            <span class="dev-stage-num">P7-C</span>
+            Score &amp; Beam Cut
+          </button>
+        </div>
+
+        <!-- Hypothesis paths output -->
+        <div class="dev-output-box" id="devHypothesisOutput" hidden>
+          <div class="dev-output-label">Hypothesis Paths</div>
+          <div id="devHypothesisList" class="dev-path-list"></div>
+        </div>
+
+        <!-- Scoring output -->
+        <div class="dev-output-box" id="devScoringOutput" hidden>
+          <div class="dev-output-label">Beam Scores</div>
+          <div id="devScoringList" class="dev-path-list"></div>
+        </div>
+      </div>
+
+      <!-- ── COLUMN 2: Graph Tools ─────────────────────────── -->
+      <div class="dev-column">
+        <div class="dev-section-label">Graph Tools</div>
+
+        <div class="dev-field">
+          <label class="dev-label" for="devClaim">Claim</label>
+          <textarea id="devClaim" class="dev-textarea" rows="2"
+            placeholder="GLP-1 agonists reduce HbA1c by 1.5%..."></textarea>
+        </div>
+
+        <div class="dev-field">
+          <label class="dev-label" for="devStudyType">Study type</label>
+          <select id="devStudyType" class="dev-select">
+            <option value="meta_analysis">Meta-Analysis</option>
+            <option value="systematic_review">Systematic Review</option>
+            <option value="rct" selected>RCT</option>
+            <option value="cohort">Cohort Study</option>
+            <option value="observational">Observational</option>
+            <option value="case_report">Case Report</option>
+            <option value="expert_opinion">Expert Opinion</option>
+          </select>
+        </div>
+
+        <div class="dev-field">
+          <label class="dev-label" for="devCitation">Citation ID</label>
+          <input id="devCitation" class="dev-input" type="text"
+                 placeholder="e.g. Smith2023" />
+        </div>
+
+        <button class="dev-btn dev-btn-accent" onclick="devAddSignal()">
+          <span>⊕</span> Inject Evidence
+        </button>
+
+        <!-- Injection result -->
+        <div class="dev-output-box" id="devSignalOutput" hidden>
+          <div class="dev-output-label">Injected Node</div>
+          <pre class="dev-json" id="devSignalJson"></pre>
+        </div>
+
+        <div class="dev-divider"></div>
+        <div class="dev-sublabel">Visualizer</div>
+
+        <button class="dev-btn" onclick="devLoadGraphviz()">
+          <span>◈</span> Load Graphviz DOT
+        </button>
+
+        <div class="dev-output-box" id="devDotOutput" hidden>
+          <div class="dev-output-label">DOT Source</div>
+          <pre class="dev-json" id="devDotText" style="max-height:200px"></pre>
+        </div>
+      </div>
+
+      <!-- ── COLUMN 3: Graph Metrics ───────────────────────── -->
+      <div class="dev-column">
+        <div class="dev-section-label">
+          Graph Metrics
+          <span class="dev-pulse" id="devMetricPulse"></span>
+        </div>
+
+        <div class="dev-metrics-grid">
+          <div class="dev-metric-card">
+            <div class="dev-metric-value" id="dmTotal">–</div>
+            <div class="dev-metric-label">Total Nodes</div>
+          </div>
+          <div class="dev-metric-card">
+            <div class="dev-metric-value" id="dmEdges">–</div>
+            <div class="dev-metric-label">Edges</div>
+          </div>
+          <div class="dev-metric-card dev-metric-canonical">
+            <div class="dev-metric-value" id="dmCanonical">–</div>
+            <div class="dev-metric-label">Canonical</div>
+          </div>
+          <div class="dev-metric-card dev-metric-verified">
+            <div class="dev-metric-value" id="dmVerified">–</div>
+            <div class="dev-metric-label">Verified</div>
+          </div>
+          <div class="dev-metric-card dev-metric-candidate">
+            <div class="dev-metric-value" id="dmCandidate">–</div>
+            <div class="dev-metric-label">Candidate</div>
+          </div>
+          <div class="dev-metric-card dev-metric-contested">
+            <div class="dev-metric-value" id="dmContested">–</div>
+            <div class="dev-metric-label">Contested</div>
+          </div>
+          <div class="dev-metric-card dev-metric-superseded">
+            <div class="dev-metric-value" id="dmSuperseded">–</div>
+            <div class="dev-metric-label">Superseded</div>
+          </div>
+          <div class="dev-metric-card dev-metric-hypothesis">
+            <div class="dev-metric-value" id="dmHypothesis">–</div>
+            <div class="dev-metric-label">Hypothesis</div>
+          </div>
+        </div>
+
+        <div class="dev-metrics-footer">
+          <span id="devMetricAge" class="dev-metric-age">Not polled yet</span>
+          <button class="dev-btn-link" onclick="devRefreshMetrics()">Refresh now</button>
+        </div>
+
+        <!-- Dev log -->
+        <div class="dev-divider"></div>
+        <div class="dev-sublabel">Dev Log</div>
+        <div class="dev-log" id="devLog">
+          <div class="dev-log-empty">Run a stage to see output…</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+  <!-- ── END DEVELOPER TOOLS ───────────────────────────────────── -->
+
+  <script src="app.js"></script>
+  <script src="devtools.js"></script>
+</body>
+</html>
